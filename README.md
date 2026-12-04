@@ -6,6 +6,5 @@ Out of scope on purpose: logins and changing a ticket's status. The focus is the
 
 ## Run it
 ```bash
-cp .env.example .env      # choose passwords
 docker compose up -d --build
 # open http://localhost:8081
