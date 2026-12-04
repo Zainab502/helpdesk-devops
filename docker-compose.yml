@@ -10,7 +10,7 @@ services:
       DB_HOST: db
       DB_NAME: helpdesk
       DB_USER: helpdesk
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the .env file}
+      DB_PASSWORD: ${DB_PASSWORD:?
     depends_on:
       db:
         condition: service_healthy
