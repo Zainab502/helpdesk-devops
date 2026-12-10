@@ -15,7 +15,7 @@ pipeline {
         DOCKERHUB_CREDENTIALS = credentials('DockerHub')
 
         COMPOSE_PROJECT_NAME = 'helpdesk-ci'
-        WEB_PORT             = '18081'
+        WEB_PORT             = '8081'
 
         DB_PASSWORD          = credentials('helpdesk-db-password')        
         DB_ROOT_PASSWORD     = credentials('helpdesk-db-root-password')   
