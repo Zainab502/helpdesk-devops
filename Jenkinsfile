@@ -45,7 +45,8 @@ pipeline {
             steps {
                 dir('src') {
                     sh 'docker compose up -d --no-build'
-                    sh 'docker compose ps'
+                    sh 'docker compose ps -a'
+                    sh 'docker compose logs --tail=50 web'
                 }
             }
         }
