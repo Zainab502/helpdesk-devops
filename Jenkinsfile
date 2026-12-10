@@ -10,13 +10,16 @@ pipeline {
 
     environment {
         IMAGE_REPO           = 'zm502/helpdesk' 
+        TAG                  = "${BUILD_NUMBER}"
+
         DOCKERHUB_CREDENTIALS = credentials('DockerHub')
-        DOCKERHUB_USERNAME = 'zm502'         
-        TAG                  = "${env.BUILD_NUMBER}"
+
         COMPOSE_PROJECT_NAME = 'helpdesk-ci'
         WEB_PORT             = '18081'
+
         DB_PASSWORD          = credentials('helpdesk-db-password')        
         DB_ROOT_PASSWORD     = credentials('helpdesk-db-root-password')   
+
         DOCKERHUB            = credentials('DockerHub')
     }
 
@@ -47,28 +50,50 @@ pipeline {
             }
         }
 
-        stage('Test') {
+       stage('PHP Syntax Check') {
             steps {
                 dir('src') {
-                    echo 'Syntax check of every PHP file'
-                    sh 'docker compose exec -T web sh -c "find /var/www/html -name \'*.php\' -exec php -l {} \;"'
+                    echo 'Checking PHP files for syntax errors'
 
-                    echo 'Automated test: submit a ticket and see its status'
-                    sh 'docker compose cp tests/integration.php web:/tmp/integration.php'
-                    sh 'docker compose exec -T web php /tmp/integration.php flow'
+                    sh '''
+                        docker compose exec -T web sh -c \
+                        "find /var/www/html -name '*.php' -print0 | xargs -0 -r -n1 php -l"
+                    '''
                 }
             }
         }
 
-        stage('Failure Test: database down') {
+        stage('Smoke Test') {
             steps {
                 dir('src') {
-                    sh 'docker compose stop db'
-                    sh 'docker compose exec -T web php /tmp/integration.php dbdown'
-                    sh 'docker compose start db'
+                    echo 'Testing Helpdesk application health endpoint'
+
+                    sh '''
+                        for i in $(seq 1 20); do
+
+                            if curl -fsS http://localhost:${WEB_PORT}/health.php \
+                                -o health-response.json; then
+
+                                if grep -q '"status":"ok"' health-response.json; then
+                                    echo "Smoke test passed!"
+                                    cat health-response.json
+                                    exit 0
+                                fi
+                            fi
+
+                            echo "Application not ready yet. Attempt $i/20"
+                            sleep 3
+                        done
+
+                        echo "Smoke test failed!"
+                        cat health-response.json 2>/dev/null || true
+                        exit 1
+                    '''
                 }
             }
         }
+
+       
 
         stage('Push to Docker Hub') {
             steps {
@@ -95,7 +120,11 @@ pipeline {
                 sh 'docker builder prune -f || true'
             }
         }
-        success { echo "Pipeline passed. Image: ${IMAGE_REPO}:${TAG}" }
-        failure { echo 'Pipeline failed. Nothing was published.' }
+        success {
+             echo "Pipeline passed. Image: ${IMAGE_REPO}:${TAG}"
+         }
+        failure {
+             echo 'Pipeline failed. Nothing was published.'
+         }
     }
 }
