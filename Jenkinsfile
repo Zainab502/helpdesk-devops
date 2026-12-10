@@ -6,7 +6,9 @@ pipeline {
         disableConcurrentBuilds()
     }
 
-    triggers { githubPush() }   // GitHub webhook (via ngrok) starts the build
+    triggers {
+         githubPush() 
+    }   // GitHub webhook (via ngrok) starts the build
 
     environment {
         IMAGE_REPO           = 'zm502/helpdesk' 
