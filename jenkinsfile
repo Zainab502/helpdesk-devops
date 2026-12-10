@@ -9,12 +9,12 @@ pipeline {
     triggers { githubPush() }   // GitHub webhook (via ngrok) starts the build
 
     environment {
-        IMAGE_REPO           = 'zm502/helpdesk'          // change to your Docker Hub repo
+        IMAGE_REPO           = 'zm502/helpdesk'          
         TAG                  = "${env.BUILD_NUMBER}"
         COMPOSE_PROJECT_NAME = 'helpdesk-ci'
         WEB_PORT             = '18081'
-        DB_PASSWORD          = credentials('helpdesk-db-password')        // Jenkins "Secret text"
-        DB_ROOT_PASSWORD     = credentials('helpdesk-db-root-password')   // Jenkins "Secret text"
+        DB_PASSWORD          = credentials('helpdesk-db-password')        
+        DB_ROOT_PASSWORD     = credentials('helpdesk-db-root-password')   
         DOCKERHUB            = credentials('DockerHub')
     }
 
