@@ -9,7 +9,9 @@ pipeline {
     triggers { githubPush() }   // GitHub webhook (via ngrok) starts the build
 
     environment {
-        IMAGE_REPO           = 'zm502/helpdesk'          
+        IMAGE_REPO           = 'zm502/helpdesk' 
+        DOCKERHUB_CREDENTIALS = credentials('DockerHub')
+        DOCKERHUB_USERNAME = 'zm502'         
         TAG                  = "${env.BUILD_NUMBER}"
         COMPOSE_PROJECT_NAME = 'helpdesk-ci'
         WEB_PORT             = '18081'
@@ -24,7 +26,25 @@ pipeline {
                 dir('src') { checkout scm }
             }
         }
+        
+        stage('Prepare') {
+            steps {
+                echo 'Preparing application for Docker'
 
+                sh '''
+                    mkdir -p ci-runtime
+                    cp ci-source/Dockerfile ci-runtime/
+                    cp ci-source/docker-compose.yml ci-runtime/
+                    cp -r ci-source/site/. ci-runtime/site/ 2>/dev/null ||
+                    {
+                        mkdir -p ci-runtime/site
+                        cp -r ci-source/site/. ci-runtime/site/
+                    }
+                '''
+            }
+        }
+
+        
         stage('Build') {
             steps {
                 dir('src') {
@@ -33,6 +53,7 @@ pipeline {
                 }
             }
         }
+
 
         stage('Run Containers') {
             steps {
