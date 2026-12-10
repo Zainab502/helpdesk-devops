@@ -65,35 +65,25 @@ pipeline {
         }
 
         stage('Smoke Test') {
-            steps {
-                dir('src') {
-                    echo 'Testing Helpdesk application health endpoint'
+    steps {
+        dir('src') {
+            echo 'Testing Helpdesk application health endpoint'
 
-                    sh '''
-                        for i in $(seq 1 20); do
+            sh '''
+                docker compose exec -T web php -r '
+                    $response = @file_get_contents("http://127.0.0.1/health.php");
 
-                            if curl -fsS http://localhost:${WEB_PORT}/health.php \
-                                -o health-response.json; then
+                    if ($response === false || strpos($response, "\\"status\\":\\"ok\\"") === false) {
+                        fwrite(STDERR, "Smoke test failed. Response: " . var_export($response, true) . PHP_EOL);
+                        exit(1);
+                    }
 
-                                if grep -q '"status":"ok"' health-response.json; then
-                                    echo "Smoke test passed!"
-                                    cat health-response.json
-                                    exit 0
-                                fi
-                            fi
-
-                            echo "Application not ready yet. Attempt $i/20"
-                            sleep 3
-                        done
-
-                        echo "Smoke test failed!"
-                        cat health-response.json 2>/dev/null || true
-                        exit 1
-                    '''
-                }
-            }
+                    echo "Smoke test passed: " . $response . PHP_EOL;
+                '
+            '''
         }
-
+    }
+}
        
 
         stage('Push to Docker Hub') {
