@@ -26,24 +26,7 @@ pipeline {
                 dir('src') { checkout scm }
             }
         }
-        
-        stage('Prepare') {
-            steps {
-                echo 'Preparing application for Docker'
-
-                sh '''
-                    mkdir -p ci-runtime
-                    cp ci-source/Dockerfile ci-runtime/
-                    cp ci-source/docker-compose.yml ci-runtime/
-                    cp -r ci-source/site/. ci-runtime/site/ 2>/dev/null ||
-                    {
-                        mkdir -p ci-runtime/site
-                        cp -r ci-source/site/. ci-runtime/site/
-                    }
-                '''
-            }
-        }
-
+       
         
         stage('Build') {
             steps {
