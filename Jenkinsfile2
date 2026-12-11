@@ -7,10 +7,10 @@ pipeline {
     }
  
     environment {
-        IMAGE_REPO = 'bassam2080/myapp3'  // use your own image from week7 or week4
-        IMAGE_TAG  = '4.1'
+        IMAGE_REPO = 'zm502/helpdesk'  // use your own image from week7 or week4
+        IMAGE_TAG  = 'latest'
  
-        EC2_HOST = '16.192.78.20' // your EC2 instance Ip address
+        EC2_HOST = '32.192.75.195' // your EC2 instance Ip address
         EC2_USER = 'ec2-user'
     }
  
@@ -21,7 +21,7 @@ pipeline {
             steps {
                 echo 'Connecting to AWS EC2 and deploying application'
  
-                sshagent(credentials: ['']) // add your credential  ID:for example EC2_HOST_SSH 
+                sshagent(credentials: ['ec2-ssh-key']) // add your credential  ID:for example EC2_HOST_SSH 
                        {
                     sh '''
                        ssh -o StrictHostKeyChecking=no \
