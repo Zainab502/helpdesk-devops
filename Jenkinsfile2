@@ -13,10 +13,12 @@ pipeline {
  
     environment {
         IMAGE_REPO = 'zm502/helpdesk'  
-        IMAGE_TAG  = 'latest'
- 
-        EC2_HOST = '32.192.75.195' // your EC2 instance Ip address
+        TAG  = "${params.IMAGE_TAG}"
+        STAGING_HOST = '32.192.75.195' // your EC2 instance Ip address
         EC2_USER = 'ec2-user'
+        DB_PASSWORD = credentials('helpdesk-db-password')
+        DB_ROOT_PASSWORD = credentials('helpdesk-db-root-password')
+
     }
  
     stages {
