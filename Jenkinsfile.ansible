@@ -13,7 +13,7 @@ pipeline {
     }
 
     environment {
-        CONTROL_HOST     = '32.192.75.195'
+        CONTROL_HOST     = '32.199.188.137'
         EC2_USER         = 'ec2-user'
         IMAGE_REPO       = 'zm502/helpdesk'
         DB_PASSWORD      = credentials('helpdesk-db-password')
