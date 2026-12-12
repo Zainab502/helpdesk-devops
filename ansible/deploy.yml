@@ -1,0 +1,115 @@
+---
+# Deploys the helpdesk image (web + MySQL containers) to the servers 
+# Settings come from environment variables on the control node 
+# IMAGE_REPO, TAG, DB_PASSWORD, DB_ROOT_PASSWORD
+- name: Deploy helpdesk (web + db containers)
+  hosts: all
+  become: true
+  vars:
+    app_dir: /home/ec2-user/helpdesk
+    image_repo: "{{ lookup('env', 'IMAGE_REPO') }}"
+    image_tag: "{{ lookup('env', 'TAG') | default('latest', true) }}"
+    db_password: "{{ lookup('env', 'DB_PASSWORD') }}"
+    db_root_password: "{{ lookup('env', 'DB_ROOT_PASSWORD') }}"
+    compose_version: v2.29.7
+
+  tasks:
+    - name: Check the required settings are present
+      ansible.builtin.assert:
+        that:
+          - image_repo | length > 0
+          - db_password | length > 0
+          - db_root_password | length > 0
+        fail_msg: "IMAGE_REPO, DB_PASSWORD and DB_ROOT_PASSWORD must be set on the control node"
+
+    - name: Install Docker
+      ansible.builtin.dnf:
+        name: docker
+        state: present
+
+    - name: Start Docker and enable it at boot
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Let ec2-user run docker without sudo
+      ansible.builtin.user:
+        name: ec2-user
+        groups: docker
+        append: true
+
+    - name: Create the folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: ec2-user
+        group: ec2-user
+        mode: "0755"
+      loop:
+        - "{{ app_dir }}"
+        - "{{ app_dir }}/db"
+        - /usr/local/lib/docker/cli-plugins
+
+    - name: Install the Docker Compose plugin
+      ansible.builtin.get_url:
+        url: "https://github.com/docker/compose/releases/download/{{ compose_version }}/docker-compose-linux-{{ ansible_architecture }}"
+        dest: /usr/local/lib/docker/cli-plugins/docker-compose
+        mode: "0755"
+
+    - name: Copy the deploy compose file
+      ansible.builtin.copy:
+        src: docker-compose.deploy.yml
+        dest: "{{ app_dir }}/docker-compose.yml"
+        owner: ec2-user
+        group: ec2-user
+        mode: "0644"
+
+    - name: Copy the database setup script
+      ansible.builtin.copy:
+        src: init.sql
+        dest: "{{ app_dir }}/db/init.sql"
+        owner: ec2-user
+        group: ec2-user
+        mode: "0644"
+
+    - name: Write the settings file (passwords are not shown in the log)
+      ansible.builtin.copy:
+        dest: "{{ app_dir }}/.env"
+        owner: ec2-user
+        group: ec2-user
+        mode: "0600"
+        content: |
+          IMAGE_REPO={{ image_repo }}
+          TAG={{ image_tag }}
+          DB_PASSWORD={{ db_password }}
+          DB_ROOT_PASSWORD={{ db_root_password }}
+          WEB_PORT=80
+      no_log: true
+
+    - name: Pull the web image
+      ansible.builtin.command:
+        cmd: docker compose pull web
+        chdir: "{{ app_dir }}"
+      changed_when: true
+
+    - name: Start the containers
+      ansible.builtin.command:
+        cmd: docker compose up -d
+        chdir: "{{ app_dir }}"
+      changed_when: true
+
+    - name: Wait until /health.php returns 200
+      ansible.builtin.uri:
+        url: http://localhost/health.php
+        status_code: 200
+      register: health
+      retries: 30
+      delay: 5
+      until: health.status == 200
+
+    - name: Show the running containers
+      ansible.builtin.command:
+        cmd: docker compose ps
+        chdir: "{{ app_dir }}"
+      changed_when: false

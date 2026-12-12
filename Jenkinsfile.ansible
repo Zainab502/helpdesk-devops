@@ -1,0 +1,128 @@
+// Workshop 9 Task 2, adapted for the helpdesk app (web + MySQL containers, staging then production).
+pipeline {
+    agent any
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+        string(name: 'IMAGE_TAG', defaultValue: 'latest',
+               description: 'Docker Hub tag to deploy. Enter an older build number to roll back.')
+    }
+
+    environment {
+        CONTROL_HOST     = '32.192.75.195'
+        EC2_USER         = 'ec2-user'
+        IMAGE_REPO       = 'zm502/helpdesk'
+        DB_PASSWORD      = credentials('helpdesk-db-password')
+        DB_ROOT_PASSWORD = credentials('helpdesk-db-root-password')
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                dir('ci-source') {
+                    checkout scm
+                }
+            }
+        }
+
+        stage('Install Ansible on control node') {
+            steps {
+                sshagent(credentials: ['ec2-ssh-key']) {
+                    sh '''
+                        ssh -A -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes \
+                            "$EC2_USER@$CONTROL_HOST" 'bash -se' <<'EOF'
+set -e
+sudo dnf install -y python3 python3-pip
+if [ ! -d "$HOME/ansible-venv" ]; then
+    python3 -m venv "$HOME/ansible-venv"
+fi
+"$HOME/ansible-venv/bin/pip" install ansible-core
+"$HOME/ansible-venv/bin/ansible" --version
+EOF
+                    '''
+                }
+            }
+        }
+
+        stage('Copy Ansible files and settings') {
+            steps {
+                sshagent(credentials: ['ec2-ssh-key']) {
+                    sh '''
+                        SSH_OPTIONS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes"
+
+                        ssh $SSH_OPTIONS "$EC2_USER@$CONTROL_HOST" 'mkdir -p ~/ansible/files'
+
+                        scp $SSH_OPTIONS ci-source/ansible/inventory.ini ci-source/ansible/deploy.yml \
+                            "$EC2_USER@$CONTROL_HOST:ansible/"
+                        scp $SSH_OPTIONS ci-source/docker-compose.deploy.yml ci-source/db/init.sql \
+                            "$EC2_USER@$CONTROL_HOST:ansible/files/"
+
+                        ssh $SSH_OPTIONS "$EC2_USER@$CONTROL_HOST" 'umask 077; cat > ~/ansible/.vars' <<VARS
+export IMAGE_REPO='$IMAGE_REPO'
+export TAG='$IMAGE_TAG'
+export DB_PASSWORD='$DB_PASSWORD'
+export DB_ROOT_PASSWORD='$DB_ROOT_PASSWORD'
+VARS
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to Staging') {
+            steps {
+                sshagent(credentials: ['ec2-ssh-key']) {
+                    sh '''
+                        ssh -A -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes \
+                            "$EC2_USER@$CONTROL_HOST" 'bash -se' <<'EOF'
+set -e
+test -n "$SSH_AUTH_SOCK"
+. "$HOME/ansible/.vars"
+cd "$HOME/ansible"
+export ANSIBLE_HOST_KEY_CHECKING=False
+"$HOME/ansible-venv/bin/ansible-playbook" -i inventory.ini deploy.yml --limit staging
+EOF
+                    '''
+                }
+            }
+        }
+
+        stage('Approve Production') {
+            steps {
+                input message: "Staging is healthy. Deploy ${params.IMAGE_TAG} to production?", ok: 'Deploy'
+            }
+        }
+
+        stage('Deploy to Production') {
+            steps {
+                sshagent(credentials: ['ec2-ssh-key']) {
+                    sh '''
+                        ssh -A -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes \
+                            "$EC2_USER@$CONTROL_HOST" 'bash -se' <<'EOF'
+set -e
+test -n "$SSH_AUTH_SOCK"
+. "$HOME/ansible/.vars"
+cd "$HOME/ansible"
+export ANSIBLE_HOST_KEY_CHECKING=False
+"$HOME/ansible-venv/bin/ansible-playbook" -i inventory.ini deploy.yml --limit production
+EOF
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            sshagent(credentials: ['ec2-ssh-key']) {
+                sh 'ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes "$EC2_USER@$CONTROL_HOST" "rm -f ~/ansible/.vars" || true'
+            }
+        }
+        success { echo 'Ansible deployment completed successfully.' }
+        failure { echo 'Ansible deployment failed. Check the console output.' }
+    }
+}
