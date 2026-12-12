@@ -5,9 +5,14 @@ pipeline {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
     }
+
+    parameters {
+        string(name: 'IMAGE_TAG', defaultValue: 'latest',
+               description: 'Docker Hub tag to deploy. Use an older build number to roll back.')
+    }
  
     environment {
-        IMAGE_REPO = 'zm502/helpdesk'  // use your own image from week7 or week4
+        IMAGE_REPO = 'zm502/helpdesk'  
         IMAGE_TAG  = 'latest'
  
         EC2_HOST = '32.192.75.195' // your EC2 instance Ip address
@@ -15,56 +20,29 @@ pipeline {
     }
  
     stages {
-            
-        
-        stage('Deploy to EC2') {
+        stage('Checkout') {
             steps {
-                echo 'Connecting to AWS EC2 and deploying application'
- 
-                sshagent(credentials: ['ec2-ssh-key']) // add your credential  ID:for example EC2_HOST_SSH 
-                       {
-                    sh '''
-                       ssh -o StrictHostKeyChecking=no \
-                         -o UserKnownHostsFile=/dev/null \
-                                  -o BatchMode=yes \
-                           "${EC2_USER}@${EC2_HOST}" \
-                          "IMAGE_REPO=${IMAGE_REPO} IMAGE_TAG=${IMAGE_TAG} bash -se" <<'EOF'
- 
-                            set -e
- 
-                            echo "Checking Docker installation"
- 
-                            if ! command -v docker >/dev/null 2>&1; then
-                                sudo dnf install -y docker
-                            fi
- 
-                            sudo systemctl enable --now docker
- 
-                            echo "Pulling Docker image"
-                            sudo docker pull "$IMAGE_REPO:$IMAGE_TAG"
- 
-                            echo "Removing previous application container"
-                            sudo docker rm -f myapp-container || true
- 
-                            echo "Starting new application container"
-                            sudo docker run -d \
-                                --name myapp-container \
-                                --restart unless-stopped \
-                                -p 5000:80 \
-                                "$IMAGE_REPO:$IMAGE_TAG"
- 
-                            echo "Checking running containers"
-                            sudo docker ps
-EOF
-                    '''
+                dir('src') {
+                    checkout scm
+                }
+            }
+        }
+
+        stage('Deploy to Staging') {
+            steps {
+                dir('src') {
+                    sshagent(credentials: ['ec2-ssh-key']) {
+                        sh 'bash deploy/deploy.sh "$STAGING_HOST"'
+                    }
                 }
             }
         }
     }
+
  
     post {
         success {
-            echo 'Deployment to AWS EC2 completed successfully!'
+            echo 'Deployed and health check passed!'
         }
  
         failure {
