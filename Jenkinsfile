@@ -102,6 +102,15 @@ pipeline {
                 }
             }
         }
+
+                stage('Trigger Deployment') {
+            steps {
+                echo "Starting the staging and production deployment for build ${TAG}"
+                build job: 'Workshop9-Ansible',
+                      parameters: [string(name: 'IMAGE_TAG', value: "${env.TAG}")],
+                      wait: false
+            }
+        }
     }
 
     post {
