@@ -111,6 +111,7 @@ pipeline {
             }
         }
     }
+}
 
     post {
         always {
