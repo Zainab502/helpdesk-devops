@@ -102,7 +102,6 @@ pipeline {
                 }
             }
         }
-
                 stage('Trigger Deployment') {
             steps {
                 echo "Starting the staging and production deployment for build ${TAG}"
