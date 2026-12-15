@@ -11,10 +11,10 @@ scrape_configs:
     params:
       module: [http_2xx]
     static_configs:
-      - targets: ["http://STAGING_PUBLIC_IP/health.php"]
+      - targets: ["http://54.234.59.67/health.php"]
         labels:
           environment: staging
-      - targets: ["http://PRODUCTION_PUBLIC_IP/health.php"]
+      - targets: ["http://32.192.75.195/health.php"]
         labels:
           environment: production
     relabel_configs:
