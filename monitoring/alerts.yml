@@ -1,0 +1,20 @@
+groups:
+  - name: helpdesk
+    rules:
+      - alert: HelpdeskDown
+        expr: probe_success{job="helpdesk-health"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Helpdesk {{ $labels.environment }} is down"
+          description: "/health.php on {{ $labels.instance }} has not returned 200 with status ok for 1 minute."
+
+      - alert: HelpdeskSlow
+        expr: probe_duration_seconds{job="helpdesk-health"} > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Helpdesk {{ $labels.environment }} is slow"
+          description: "Health check on {{ $labels.instance }} has taken more than 1 second for 2 minutes."
