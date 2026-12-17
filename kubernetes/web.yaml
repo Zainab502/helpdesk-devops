@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: zm502/helpdesk:37
+          image: zm502/helpdesk:latest
           ports:
             - containerPort: 80
           env:
