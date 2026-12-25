@@ -37,6 +37,7 @@ pipeline {
             steps {
                 dir('src') {
                     sh 'docker compose down -v --remove-orphans || true'
+                    sh 'docker rm -f helpdesk-ci-db-1 helpdesk-ci-web-1 || true'
                     sh 'docker compose build web'
                 }
             }
