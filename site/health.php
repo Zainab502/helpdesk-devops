@@ -6,7 +6,7 @@ header("Content-Type: application/json");
 
 try {
 	$conn->query("SELECT COUNT(*) FROM tickets")->fetchColumn();   // proves the table exists too
-	echo json_encode(["status" => "broken"]);
+	echo json_encode(["status" => "ok"]);
 } catch (PDOException $e) {
 	error_log("Health check failed: " . $e->getMessage());
 	http_response_code(503);
